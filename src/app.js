@@ -9,19 +9,26 @@ const clean = d => ({done: LEVELS.map((l, i) => Math.max(0, Math.min(4, Math.tru
   ab: only(d && d.ab, Object.keys(AB)), nk: only(d && d.nk, Object.keys(NIK)), fr: [0, 1].map(i => whole(d && Array.isArray(d.fr) && d.fr[i], 12)), g: Object.fromEntries(['sort', 'build', 'quest', 'pairs'].map(k => [k, whole(d && d.g && d.g[k], 99)]))});
 let D; try { D = clean(JSON.parse(localStorage.getItem(KEY))); } catch { D = clean(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { toast('ההתקדמות לא נשמרה: אין מקום פנוי בטלפון, או שהדפדפן חוסם שמירה.'); } };
+/* ---------- a personal voice file (greeting and praise by name): loaded by the parent, kept only on this device ---------- */
+const VKEY = 'hagina-voice', span = c => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && c[0] >= 0 && c[1] > c[0] && c[1] < 60;
+const voiceOf = j => j && j.app === VKEY && span(j.hello) && Array.isArray(j.praise) && j.praise.length > 0 && j.praise.length < 9 && j.praise.every(span) && typeof j.audio === 'string' && j.audio.length < 1.4e6 && /^[A-Za-z0-9+/]+=*$/.test(j.audio) ? {app: VKEY, v: 1, hello: j.hello, praise: j.praise, audio: j.audio} : null;
+const bytes = v => Uint8Array.from(atob(v.audio), c => c.charCodeAt(0)).buffer;
+let V = null, vSaved = false; try { V = voiceOf(JSON.parse(localStorage.getItem(VKEY))); vSaved = !!V; } catch {} V = V || voiceOf(window.VOICE);
+const mine = id => V && id === 'me_hello' ? ['me', ...V.hello] : V && /^me_p\d$/.test(id) && V.praise[id[4]] ? ['me', ...V.praise[id[4]]] : null;
+function setVoice(v) { if (v) localStorage.setItem(VKEY, JSON.stringify(v)); else localStorage.removeItem(VKEY); vSaved = !!v; V = v || voiceOf(window.VOICE); bufs.me = null; }
 /* ---------- narration ---------- */
 let AC, tok = 0, cur; const bufs = {};
-const load = f => bufs[f] || (bufs[f] = fetch(`audio/${f}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => AC.decodeAudioData(b)).catch(e => { bufs[f] = null; throw e; }));
+const load = f => bufs[f] || (bufs[f] = (f === 'me' ? Promise.resolve(V).then(bytes) : fetch(`audio/${f}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })).then(b => AC.decodeAudioData(b)).catch(e => { bufs[f] = null; throw e; }));
 const hush = () => { tok++; try { cur && cur.stop(); } catch {} };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // plays clips one after another; resolves true only if nothing interrupted it
-const isLine = id => /^([gtdrLEQN]_|p\d|almost|answer|same)/.test(id || '');
+const isLine = id => /^([gtdrLEQN]_|me_|p\d|almost|answer|same)/.test(id || '');
 async function say(ids, onPart) {
   hush(); const my = tok; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
   try {
     for (const [n, id] of ids.entries()) {
-      if (!CLIPS[id]) continue;
-      const [f, a, z] = CLIPS[id], b = await load(f); if (my !== tok) return false;
+      const c = CLIPS[id] || mine(id); if (!c) continue;
+      const [f, a, z] = c, b = await load(f); if (my !== tok) return false;
       onPart && onPart(n);
       await new Promise(r => { const s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.onended = r; cur = s; s.start(0, a, z - a); });
       await wait(isLine(id) || isLine(ids[n + 1]) ? 280 : 90); if (my !== tok) return false; // a breath between sentences, a short gap between the parts of a word
@@ -108,7 +115,7 @@ function home(hello) {
   const a = $('#adult'); let h; const off = () => clearTimeout(h);
   a.onpointerdown = () => { h = setTimeout(() => { h = 0; parents(); }, 900); }; a.onpointerup = a.onpointerleave = a.onpointercancel = off;
   a.onclick = e => { if (e.detail === 0) return parents(); if (view === 'home') toast('אזור להורים: לחיצה ארוכה', null, 2200); };
-  if (hello === true) say(['hello', t.pick]);
+  if (hello === true) say([V ? 'me_hello' : 'hello', t.pick]);
 }
 /* ---------- building a ride ---------- */
 const clash = (a, b) => CLASH.some(c => c.includes(a) && c.includes(b)) || (W[a] && W[b] && (W[a][1] === W[b][1]));
@@ -132,7 +139,8 @@ function ride(l) { const k = D.done[l] < 4 ? D.done[l] : Math.random() * 4 | 0; 
 const parts = id => S[id] ? S[id][0].split(' ').map((w, i) => [w, id + '_' + i]) : W[id][0];
 const clipOf = (id, p) => p[1] === '=' ? id : p[1];
 const PRAISE = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']; let lastP;
-const praise = () => lastP = shuffle(PRAISE.filter(p => p !== lastP))[0];
+// by name about once in four times, never twice in a row
+const praise = () => lastP = V && !/^me/.test(lastP) && Math.random() < .3 ? 'me_p' + (Math.random() * V.praise.length | 0) : shuffle(PRAISE.filter(p => p !== lastP))[0];
 function task(first) {
   const t = R.t[R.i], solved = R.ok.has(R.i);
   if (t.k === 'sort' || t.k === 'build') { const at = R, end = () => { R = at; R.ok.add(R.i); next(); }; return t.k === 'sort' ? sortGame(rideSort(t.ids), {end, inRide: true}) : buildGame(t.id, {end, inRide: true}); }
@@ -206,13 +214,18 @@ function parents() {
   <div class="lv"><div><b>משחקים</b><span>מיון לפי אות, בניית מילה, חיפוש אות וזוגות. המשחקים נעשים קשים יותר בהדרגה</span></div><em>${Object.values(D.g).reduce((a, b) => a + b, 0)} הושלמו</em></div>
   <h2>על מה זה מבוסס</h2><p>על מסמכי משרד החינוך לגיל 5–6 (רכישת הקריאה והכתיבה): שם האות, צלילה וצורתה נלמדים יחד, מפרקים ומחברים מילים, ומזהים צליל פותח וצליל סוגר, הכול דרך משחק.</p><p>אותיות סופיות וכל סימני הניקוד הם יעד של כיתה א. כאן הם לגילוי ולסקרנות, ואין צורך לתרגל אותם. האפליקציה לא נבדקה בידי איש מקצוע, והיא תרגול ולא תחליף להוראה.</p>
   <h2>גיבוי</h2><p>ההתקדמות נשמרת רק במכשיר הזה.</p><button class="btn" id="bu">שמירת גיבוי לקובץ</button><button class="btn" id="rs">שחזור מגיבוי</button><input type="file" id="rf" accept=".json,application/json" hidden><button class="btn warn" id="rz">התחלה מחדש</button>
+  <h2>קול אישי</h2><p>${V ? 'קובץ קול אישי טעון: הברכה בפתיחה וחלק מהמחמאות נאמרות בשם.' : 'אפשר לטעון קובץ קול שבו הברכה וחלק מהמחמאות נאמרות בשם.'} הקובץ נשמר רק במכשיר הזה, ולא נכלל בקובץ הגיבוי.</p><button class="btn" id="vl">טעינת קובץ קול</button><input type="file" id="vf" accept=".json,application/json" hidden>${vSaved ? '<button class="btn warn" id="vx">הסרת הקול האישי</button>' : ''}
   <h2>גרסה</h2><p>גרסה ${VERSION}, ${DATE}. <span id="um">${esc(upMsg)}</span></p><button class="btn" id="ck">בדיקת עדכון</button><button class="btn" id="hi">היסטוריית גרסאות</button>
   <h2>פרטיות</h2><p>אין הרשמה, אין פרסומות ואין איסוף נתונים. שום דבר לא נשלח מהמכשיר.</p>
   <h2>תודות</h2><p>הקריינות הופקה ב־ElevenLabs (elevenlabs.io). התמונות: Fluent Emoji של Microsoft, ברישיון MIT. הגופנים: Fredoka ו־Noto Sans Hebrew, ברישיון OFL.</p></div>`);
   $('#bk').onclick = home; $('#ck').onclick = () => checkUpdate(true); $('#hi').onclick = versions; upCard();
   $('#rz').onclick = () => openDlg('<h2>להתחיל מחדש?</h2><p>כל הקרונות, הפרחים, האותיות והחברים שנאספו יימחקו.</p><button class="btn warn" data-a="y">מחיקת ההתקדמות</button><button class="btn" data-a="n">להשאיר</button>', {y() { const old = D; D = clean({th: D.th}); save(); parents(); toast('ההתקדמות נמחקה.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }});
   $('#bu').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'hagina', v: 1, saved: new Date().toISOString(), ...D})], {type: 'application/json'})); a.download = 'reading-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('קובץ הגיבוי נשלח לתיקיית ההורדות.'); };
-  $('#rs').onclick = () => $('#rf').click();
+  $('#rs').onclick = () => $('#rf').click(); $('#vl').onclick = () => $('#vf').click();
+  $('#vf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let v;
+    try { if (f.size > 1.5e6) throw 0; v = voiceOf(JSON.parse(await f.text())); if (!v) throw 0; await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes(v)); } catch { return toast('זה לא קובץ קול של האפליקציה. שום דבר לא השתנה.'); }
+    try { setVoice(v); } catch { return toast('הקול לא נשמר: אין מקום פנוי בטלפון, או שהדפדפן חוסם שמירה.'); } parents(); toast('הקול האישי נטען.'); say(['me_hello']); };
+  if ($('#vx')) $('#vx').onclick = () => openDlg('<h2>להסיר את הקול האישי?</h2><p>הברכה והמחמאות יישמעו בלי שם. אפשר לטעון את הקובץ שוב.</p><button class="btn warn" data-a="y">הסרה</button><button class="btn" data-a="n">להשאיר</button>', {y() { const old = V; setVoice(null); parents(); toast('הקול האישי הוסר.', () => { try { setVoice(old); } catch {} if (view === 'par') parents(); }, 9000); }});
   $('#rf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { if (f.size > 1e5) throw 0; j = JSON.parse(await f.text()); if (j.app !== 'hagina' || !Array.isArray(j.done)) throw 0; } catch { return toast('זה לא קובץ גיבוי של האפליקציה. שום דבר לא השתנה.'); }
     const nw = clean(j), sum = d => d.done.reduce((a, b) => a + b, 0), when = new Date(j.saved);
     openDlg(`<h2>לשחזר את הגיבוי?</h2><p>${isNaN(when) ? '' : `הגיבוי מתאריך ${when.toLocaleDateString('he-IL')}. `}בגיבוי הושלמו ${sum(nw)} סיבובים ונצבעו ${nw.ab.length} אותיות, ובמכשיר ${sum(D)} סיבובים ו־${D.ab.length} אותיות.</p><button class="btn main" data-a="y">שחזור</button><button class="btn" data-a="n">ביטול</button>`, {y() { const old = D; D = nw; save(); parents(); toast('הגיבוי שוחזר.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }}); };
