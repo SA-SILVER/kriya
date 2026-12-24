@@ -4,7 +4,9 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* ---------- saved progress: only on this device ---------- */
-const clean = d => ({done: LEVELS.map((l, i) => Math.max(0, Math.min(4, Math.trunc(Number(d && Array.isArray(d.done) && d.done[i]) || 0)))), th: d && d.th === 'garden' ? 'garden' : 'train'});
+const whole = (v, max) => Math.max(0, Math.min(max, Math.trunc(Number(v) || 0))), only = (l, ok) => Array.isArray(l) ? ok.filter(x => l.includes(x)) : [];
+const clean = d => ({done: LEVELS.map((l, i) => Math.max(0, Math.min(4, Math.trunc(Number(d && Array.isArray(d.done) && d.done[i]) || 0)))), th: d && d.th === 'garden' ? 'garden' : 'train',
+  ab: only(d && d.ab, Object.keys(AB)), nk: only(d && d.nk, Object.keys(NIK)), fr: [0, 1].map(i => whole(d && Array.isArray(d.fr) && d.fr[i], 12)), g: Object.fromEntries(['sort', 'build', 'quest', 'pairs'].map(k => [k, whole(d && d.g && d.g[k], 99)]))});
 let D; try { D = clean(JSON.parse(localStorage.getItem(KEY))); } catch { D = clean(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { toast('ההתקדמות לא נשמרה: אין מקום פנוי בטלפון, או שהדפדפן חוסם שמירה.'); } };
 /* ---------- narration ---------- */
@@ -63,8 +65,8 @@ const pictureOf = id => S[id] ? scene(id) : pic(W[id][1]);
 const letters = s => s.replace(/[\u0591-\u05C7]/g, '').length;
 const fit = s => { const n = letters(s); return n <= 2 ? 42 : n === 3 ? 34 : n === 4 ? 28 : n === 5 ? 23 : 20; };
 /* ---------- screens and the phone's back button ---------- */
-let view = 'start', R = null, dlg = null, idle;
-const show = (v, html) => { view = v; clearTimeout(idle); app.className = v === 'start' || v === 'par' ? '' : D.th; app.innerHTML = html; };
+let view = 'start', R = null, dlg = null, idle, back = null;
+const show = (v, html, up) => { view = v; back = up || home; sel = null; clearTimeout(idle); app.className = v === 'start' || v === 'par' ? '' : D.th; app.innerHTML = html; };
 let guardActive = false; // a history entry pushed during a tap (browsers honour those)
 function pushGuard() { try { history.pushState({hagina: 1}, ''); } catch {} }
 const onUser = () => { if (!guardActive) { pushGuard(); guardActive = true; } };
@@ -72,7 +74,7 @@ document.addEventListener('pointerdown', onUser, true); document.addEventListene
 window.addEventListener('popstate', () => {
   guardActive = false;
   if (dlg) { closeDlg(); pushGuard(); return; }
-  if (view !== 'home' && view !== 'start') { home(); pushGuard(); return; }
+  if (view !== 'home' && view !== 'start') { back === home ? home() : back(true); pushGuard(); return; }
   toast('כדי לצאת יש ללחוץ שוב "הקודם"', null, 2000);
   setTimeout(() => { if (!guardActive) pushGuard(); }, 2200);
 });
@@ -86,7 +88,7 @@ function openDlg(html, acts) { closeDlg(); dlg = document.createElement('div'); 
   dlg.onclick = e => { const b = e.target.closest('[data-a]'); if (e.target === dlg || b) { closeDlg(); if (b && acts && acts[b.dataset.a]) acts[b.dataset.a](); } }; document.body.append(dlg); }
 function closeDlg() { if (dlg) dlg.remove(); dlg = null; }
 /* ---------- first screen and garden ---------- */
-const need = r => { const o = []; if (r.meet) r.meet.forEach(s => o.push(s, LIKE[s])); if (r.vow) o.push(...r.vow); if (r.sounds) r.sounds.forEach(c => o.push(...'iou'.split('').map(v => c + v), c + 'e'));
+const need = r => { const o = []; if (r.meet) r.meet.forEach(s => o.push(s, LIKE[s])); (r.letters || []).forEach(n => o.push(n)); if (r.vow) o.push(...r.vow); if (r.sounds) r.sounds.forEach(c => o.push(...'iou'.split('').map(v => c + v), c + 'e'));
   (r.words || []).forEach(w => o.push(w, ...W[w][0].map(p => p[1]).filter(p => p !== '='))); (r.sent || []).forEach(s => o.push(s, ...S[s][0].split(' ').map((w, i) => s + '_' + i))); return o; };
 const ready = LEVELS.map(l => l.rides.every(r => need(r).every(c => CLIPS[c])));
 const nextLevel = () => { const i = D.done.findIndex((n, k) => n < 4 && ready[k]); return i < 0 ? 0 : i; };
@@ -97,9 +99,10 @@ function start() {
 function home(hello) {
   hush(); R = null; const nx = nextLevel(), t = w(), other = D.th === 'train' ? 'garden' : 'train';
   show('home', `<div class="top"><h1>${t.home}</h1><span class="sp"></span><button class="ic" id="swap" aria-label="מעבר ל${WORLDS[other].name}">${WORLDS[other].small}</button><button class="ic" id="adult" aria-label="אזור להורים, לחיצה ארוכה">${I.adult}</button></div>
+  <div class="doors"><button id="abc"><b>אבג</b><span>אותיות</span></button><button id="gms">${I2.play}<span>משחקים</span></button></div>
   <div class="beds">${LEVELS.map((l, i) => `<button class="bed${i === nx ? ' next' : ''}" data-l="${i}" style="order:${2 - (i >> 1)}" ${ready[i] ? '' : 'disabled'} aria-label="רמה ${i + 1}: ${l.name}, ${D.done[i]} ${t.unit} מתוך 4"><span class="fl">${t.slots(i, D.done[i])}</span><span class="soil"><b>${l.glyph}</b><span>${ready[i] ? l.name : 'בקרוב'}</span></span></button>`).join('')}</div>
   <button class="cont" id="cont" aria-label="להמשיך לקרוא">${t.art()}<span class="ic red">${I.left}</span></button>`);
-  $$('[data-l]').forEach(b => b.onclick = () => ride(+b.dataset.l)); $('#cont').onclick = () => ride(nx);
+  $$('[data-l]').forEach(b => b.onclick = () => ride(+b.dataset.l)); $('#cont').onclick = () => ride(nx); $('#abc').onclick = lettersHome; $('#gms').onclick = games;
   $('#swap').onclick = () => { D.th = other; save(); home(); say([w().pick]); };
   const a = $('#adult'); let h; const off = () => clearTimeout(h);
   a.onpointerdown = () => { h = setTimeout(() => { h = 0; parents(); }, 900); }; a.onpointerup = a.onpointerleave = a.onpointercancel = off;
@@ -110,7 +113,7 @@ function home(hello) {
 const clash = (a, b) => CLASH.some(c => c.includes(a) && c.includes(b)) || (W[a] && W[b] && (W[a][1] === W[b][1]));
 function pick3(id, pool) { const o = [id]; for (const x of shuffle(pool)) { if (o.length === 3) break; if (!o.includes(x) && !o.some(y => clash(x, y))) o.push(x); } return shuffle(o); }
 function build(l, k) {
-  const r = LEVELS[l].rides[k], t = [], all = p => LEVELS[l].rides.flatMap(q => q[p] || []);
+  const r = LEVELS[l].rides[k], t = (r.letters || []).map(id => ({k: 'letter', id})), all = p => LEVELS[l].rides.flatMap(q => q[p] || []);
   if (r.meet) { const seen = LEVELS[l].rides.slice(0, k + 1).flatMap(q => q.meet), m = shuffle(r.meet);
     r.meet.forEach(id => t.push({k: 'meet', id}));
     t.push({k: 'sound', id: m[0], o: pick3(m[0], seen)}, {k: 'sound', id: m[1], o: pick3(m[1], seen)}, {k: 'first', id: m[2], o: pick3(m[2], seen)}); }
@@ -120,6 +123,7 @@ function build(l, k) {
   if (r.words) { const w = shuffle(r.words), p = all('words'), T = id => ({k: 'train', id}), H = id => ({k: 'hear', id, o: pick3(id, p)}), P = id => ({k: 'read', id, o: pick3(id, p)});
     t.push(...(w.length === 4 && !r.sounds ? [T(w[0]), T(w[1]), H(w[0]), P(w[1]), H(w[2]), P(w[3]), P(w[2])] : w.length > 2 ? [T(w[0]), T(w[1]), T(w[2]), H(w[w.length - 1]), P(w[0])] : [T(w[0]), T(w[1]), H(w[0]), P(w[1]), P(w[0])])); }
   if (r.sent) { const p = all('sent'); r.sent.forEach(id => t.push({k: 'train', id})); shuffle(r.sent).forEach(id => t.push({k: 'read', id, o: pick3(id, p)})); }
+  t.push(r.meet ? {k: 'sort', ids: r.meet} : {k: 'build', id: shuffle(r.words || r.sent || ['ima'])[0]});
   return t;
 }
 function ride(l) { const k = D.done[l] < 4 ? D.done[l] : Math.random() * 4 | 0; R = {l, k, t: build(l, k), i: 0, ok: new Set()}; task(true); }
@@ -129,10 +133,13 @@ const clipOf = (id, p) => p[1] === '=' ? id : p[1];
 const PRAISE = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6']; let lastP;
 const praise = () => lastP = shuffle(PRAISE.filter(p => p !== lastP))[0];
 function task(first) {
-  const t = R.t[R.i], solved = R.ok.has(R.i), car = (txt, i, x) => `<button class="car c${i}" ${x}>${D.th === 'garden' ? `<span class="bud">${sprout}</span><span class="blo">${flower(FC[i])}</span>` : ''}<i></i><b style="font-size:${fit(txt)}px">${txt}</b></button>`;
+  const t = R.t[R.i], solved = R.ok.has(R.i);
+  if (t.k === 'sort' || t.k === 'build') { const at = R, end = () => { R = at; R.ok.add(R.i); next(); }; return t.k === 'sort' ? sortGame(rideSort(t.ids), {end, inRide: true}) : buildGame(t.id, {end, inRide: true}); }
+  const LT = t.k === 'letter' && (t.id[0] === 'f' ? Object.values(AB).find(a => a[4] === t.id) : AB[t.id]), fin = LT && t.id[0] === 'f', gl = LT ? (fin ? LT[5] : LT[0]) : SYL[t.id], lw = LT ? (fin ? LT[6] : LT[3]) : LIKE[t.id];
+  const car = (txt, i, x) => `<button class="car c${i}" ${x}>${D.th === 'garden' ? `<span class="bud">${sprout}</span><span class="blo">${flower(FC[i])}</span>` : ''}<i></i><b style="font-size:${fit(txt)}px">${txt}</b></button>`;
   let stage = '', cars = '', join = '';
-  if (t.k === 'meet') stage = `<div class="meetbox"><button class="glyph pulse" id="g">${SYL[t.id]}</button><div class="pic" id="mp"></div></div>`;
-  if (t.k === 'meet') cars = car(SYL[t.id], 0, 'data-g');
+  if (t.k === 'meet' || LT) stage = `<div class="meetbox"><button class="glyph pulse" id="g">${gl}</button><div class="pic" id="mp"></div></div>`;
+  if (t.k === 'meet' || LT) cars = car(gl, 0, 'data-g');
   if (t.k === 'signs') cars = car('אַ', 0, 'data-g') + car('אָ', 1, 'data-g');
   if (t.k === 'signs') stage = `<div class="meetbox"><button class="glyph pulse" id="g">אַ&nbsp;&nbsp;אָ</button></div>`;
   if (t.k === 'first') stage = `<button class="pic" id="re" aria-label="לשמוע את המילה">${pic(W[LIKE[t.id]][1])}</button>`;
@@ -148,7 +155,7 @@ function task(first) {
   $('#hm').onclick = home; $('#pv').onclick = () => { R.i--; task(); }; $('#nx').onclick = next;
   const st = {err: 0, heard: new Set(), done: false}; R.st = st;
   const target = t.k === 'first' ? LIKE[t.id] : t.id;
-  const ask = {meet: ['tapletter'], signs: ['tapletter'], sound: ['findsound', target], first: ['firstsound', target], hear: ['findword', target], train: [w().tap], read: [S[t.id] ? 'readsent' : 'readpick']}[t.k];
+  const ask = {meet: ['tapletter'], letter: ['tapletter'], signs: ['tapletter'], sound: ['findsound', target], first: ['firstsound', target], hear: ['findword', target], train: [w().tap], read: [S[t.id] ? 'readsent' : 'readpick']}[t.k];
   const lead = first && R.k === 0 ? ['i' + (R.l + 1)] : [];
   const again = () => { arm(); say(ask); };
   let n = 0; const arm = () => { clearTimeout(idle); if (n++ < 3) idle = setTimeout(() => { if (view === 'ride' && !st.done && !dlg) again(); }, 14000); };
@@ -157,8 +164,9 @@ function task(first) {
   const win = async talk => { st.done = true; clearTimeout(idle); const at = R, i = R.i; R.ok.add(i); $$('.prog svg')[i].outerHTML = w().dot(i, true, 'grow'); $('#nx').disabled = false; $('#nx').classList.add('pulse');
     if (await say([...talk, praise()])) { await wait(450); if (R === at && R.i === i && view === 'ride' && !dlg) next(); } };
   $$('[data-g]').forEach(b => b.onclick = () => $('#g').click());
-  if ($('#g')) $('#g').onclick = () => { $$('[data-g]').forEach(b => b.classList.add('open')); $('#g').classList.remove('pulse'); jump($('#g')); if (t.k === 'signs') return win(['a', 'same']); if (LIKE[t.id]) { $('#mp').innerHTML = pic(W[LIKE[t.id]][1]); $('#mp').classList.add('grow'); }
-    if (!st.done) win([t.id, ...(LIKE[t.id] ? ['like', LIKE[t.id]] : [t.id])]); else say([t.id]); };
+  if ($('#g')) $('#g').onclick = () => { $$('[data-g]').forEach(b => b.classList.add('open')); $('#g').classList.remove('pulse'); jump($('#g')); if (t.k === 'signs') return win(['a', 'same']); if (lw) { $('#mp').innerHTML = pic(W[lw][1]); $('#mp').classList.add('grow'); }
+    const nm = LT || lw ? [nameOf(bases(gl)[0])] : []; if (LT) $('#word').textContent = spell(lw);
+    if (!st.done) win([...nm, ...(fin ? ['g_final'] : []), ...(LT ? (LT[2] && !fin ? [LT[2]] : []) : [t.id]), ...(lw ? ['like', lw] : [t.id])]); else say([...nm, ...(LT ? [] : [t.id])]); };
   const full = () => { $('#word').textContent = S[t.id] ? S[t.id][0] : written(t.id); $('#word').classList.add('grow'); };
   $$('[data-p]').forEach(b => b.onclick = async () => { const i = +b.dataset.p, p = parts(t.id)[i]; jump(b); arm();
     if (t.k !== 'train' || st.done) { say([clipOf(t.id, p)]); return; }
@@ -183,25 +191,30 @@ function finish() {
   $('#hm').onclick = home; $('#more').onclick = () => ride(bed ? nextLevel() : l);
   say([bed ? w().all : w().one, 'more']);
 }
+/*GAMES*/
 /* ---------- parents ---------- */
 let swReg = null, waiting = null, updating = false, upMsg = '';
 function parents() {
   hush(); show('par', `<div class="par"><header><button class="ic" id="bk" aria-label="הקודם">${I.right}</button><h1>להורים</h1></header>
   <div id="up"></div>
-  <p>בפתיחה בוחרים עולם: רכבת או גינה. המשימות זהות, וההתקדמות משותפת. כל סיבוב נמשך כמה דקות, ובסופו מצטרף קרון לרכבת או צומח פרח בגינה. בכל רמה ארבעה סיבובים. הרמה המסומנת במסגרת היא ההמשך המומלץ, אבל כל הרמות פתוחות.</p>
-  <h2>איך עוזרים לה</h2><ul><li>כדאי סיבוב אחד או שניים ביום, ולעצור כשעוד כיף.</li><li>אומרים את הצליל של האות (מַ) ולא רק את שמה (מֵם).</li><li>אחרי טעות אחת האפליקציה חוזרת על הצליל, ואחרי השנייה היא מראה את התשובה. אין ניקוד ואין פסילות.</li><li>הרמקול האדום חוזר על ההוראה בכל רגע.</li></ul>
+  <p>בפתיחה בוחרים עולם: רכבת או גינה. המשימות זהות, וההתקדמות משותפת. כל סיבוב נמשך כמה דקות, ובסופו משחק קצר שמוסיף קרון לרכבת או פרח לגינה. בכל רמה ארבעה סיבובים. הרמה המסומנת במסגרת היא ההמשך המומלץ, אבל כל הרמות פתוחות.</p>
+  <h2>איך עוזרים לה</h2><ul><li>כדאי סיבוב אחד או שניים ביום, ולעצור כשעוד כיף.</li><li>אומרים גם את שם האות (מֵם) וגם את הצליל שלה (מַ).</li><li>אחרי טעות אחת האפליקציה חוזרת על הצליל, ואחרי השנייה היא מראה את התשובה. אין ניקוד ואין פסילות.</li><li>במשחקים אפשר לגרור, או לגעת בתמונה ואז במקום שלה.</li><li>הרמקול האדום חוזר על ההוראה בכל רגע.</li></ul>
   <h2>ההתקדמות</h2>${LEVELS.map((x, i) => `<div class="lv"><div><b>${i + 1}. ${x.name}</b><span>${x.about}</span></div><em>${D.done[i]} מתוך 4</em></div>`).join('')}
+  <div class="lv"><div><b>אותיות</b><span>צובעים כל אות באצבע ושומעים את שמה ואת הצליל שלה, כולל אותיות סופיות</span></div><em>${D.ab.length} מתוך ${Object.keys(AB).length}</em></div>
+  <div class="lv"><div><b>סימני ניקוד</b><span>גוררים סימן אל האות ושומעים איך הצליל משתנה</span></div><em>${D.nk.length} מתוך ${Object.keys(NIK).length}</em></div>
+  <div class="lv"><div><b>משחקים</b><span>מיון לפי אות, בניית מילה, חיפוש אות וזוגות. המשחקים נעשים קשים יותר בהדרגה</span></div><em>${Object.values(D.g).reduce((a, b) => a + b, 0)} הושלמו</em></div>
+  <h2>על מה זה מבוסס</h2><p>על מסמכי משרד החינוך לגיל 5–6 (רכישת הקריאה והכתיבה): שם האות, צלילה וצורתה נלמדים יחד, מפרקים ומחברים מילים, ומזהים צליל פותח וצליל סוגר, הכול דרך משחק.</p><p>אותיות סופיות וכל סימני הניקוד הם יעד של כיתה א. כאן הם לגילוי ולסקרנות, ואין צורך לתרגל אותם. האפליקציה לא נבדקה בידי איש מקצוע, והיא תרגול ולא תחליף להוראה.</p>
   <h2>גיבוי</h2><p>ההתקדמות נשמרת רק במכשיר הזה.</p><button class="btn" id="bu">שמירת גיבוי לקובץ</button><button class="btn" id="rs">שחזור מגיבוי</button><input type="file" id="rf" accept=".json,application/json" hidden><button class="btn warn" id="rz">התחלה מחדש</button>
   <h2>גרסה</h2><p>גרסה ${VERSION}, ${DATE}. <span id="um">${esc(upMsg)}</span></p><button class="btn" id="ck">בדיקת עדכון</button><button class="btn" id="hi">היסטוריית גרסאות</button>
   <h2>פרטיות</h2><p>אין הרשמה, אין פרסומות ואין איסוף נתונים. שום דבר לא נשלח מהמכשיר.</p>
   <h2>תודות</h2><p>הקריינות הופקה ב־ElevenLabs (elevenlabs.io). התמונות: Fluent Emoji של Microsoft, ברישיון MIT. הגופנים: Fredoka ו־Noto Sans Hebrew, ברישיון OFL.</p></div>`);
   $('#bk').onclick = home; $('#ck').onclick = () => checkUpdate(true); $('#hi').onclick = versions; upCard();
-  $('#rz').onclick = () => openDlg('<h2>להתחיל מחדש?</h2><p>כל הקרונות והפרחים שנאספו יימחקו.</p><button class="btn warn" data-a="y">מחיקת ההתקדמות</button><button class="btn" data-a="n">להשאיר</button>', {y() { const old = D; D = clean({th: D.th}); save(); parents(); toast('ההתקדמות נמחקה.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }});
-  $('#bu').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'hagina', v: 1, saved: new Date().toISOString(), done: D.done, th: D.th})], {type: 'application/json'})); a.download = 'reading-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('קובץ הגיבוי נשלח לתיקיית ההורדות.'); };
+  $('#rz').onclick = () => openDlg('<h2>להתחיל מחדש?</h2><p>כל הקרונות, הפרחים, האותיות והחברים שנאספו יימחקו.</p><button class="btn warn" data-a="y">מחיקת ההתקדמות</button><button class="btn" data-a="n">להשאיר</button>', {y() { const old = D; D = clean({th: D.th}); save(); parents(); toast('ההתקדמות נמחקה.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }});
+  $('#bu').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({app: 'hagina', v: 1, saved: new Date().toISOString(), ...D})], {type: 'application/json'})); a.download = 'reading-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('קובץ הגיבוי נשלח לתיקיית ההורדות.'); };
   $('#rs').onclick = () => $('#rf').click();
   $('#rf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { if (f.size > 1e5) throw 0; j = JSON.parse(await f.text()); if (j.app !== 'hagina' || !Array.isArray(j.done)) throw 0; } catch { return toast('זה לא קובץ גיבוי של האפליקציה. שום דבר לא השתנה.'); }
     const nw = clean(j), sum = d => d.done.reduce((a, b) => a + b, 0), when = new Date(j.saved);
-    openDlg(`<h2>לשחזר את הגיבוי?</h2><p>${isNaN(when) ? '' : `הגיבוי מתאריך ${when.toLocaleDateString('he-IL')}. `}בגיבוי הושלמו ${sum(nw)} סיבובים, ובמכשיר ${sum(D)}.</p><button class="btn main" data-a="y">שחזור</button><button class="btn" data-a="n">ביטול</button>`, {y() { const old = D; D = nw; save(); parents(); toast('הגיבוי שוחזר.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }}); };
+    openDlg(`<h2>לשחזר את הגיבוי?</h2><p>${isNaN(when) ? '' : `הגיבוי מתאריך ${when.toLocaleDateString('he-IL')}. `}בגיבוי הושלמו ${sum(nw)} סיבובים ונצבעו ${nw.ab.length} אותיות, ובמכשיר ${sum(D)} סיבובים ו־${D.ab.length} אותיות.</p><button class="btn main" data-a="y">שחזור</button><button class="btn" data-a="n">ביטול</button>`, {y() { const old = D; D = nw; save(); parents(); toast('הגיבוי שוחזר.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }}); };
 }
 /* ---------- updates ---------- */
 const upCard = () => { const u = $('#up'); if (u) u.innerHTML = waiting ? '<button class="btn main" id="ug">יש גרסה חדשה. לעדכן עכשיו</button>' : ''; if ($('#ug')) $('#ug').onclick = () => { updating = true; waiting.postMessage('skip-waiting'); }; };
