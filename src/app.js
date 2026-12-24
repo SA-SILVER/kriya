@@ -15,6 +15,7 @@ const load = f => bufs[f] || (bufs[f] = fetch(`audio/${f}.mp3`).then(r => { if (
 const hush = () => { tok++; try { cur && cur.stop(); } catch {} };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // plays clips one after another; resolves true only if nothing interrupted it
+const isLine = id => /^([gtdrLEQN]_|p\d|almost|answer|same)/.test(id || '');
 async function say(ids, onPart) {
   hush(); const my = tok; AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
   try {
@@ -23,7 +24,7 @@ async function say(ids, onPart) {
       const [f, a, z] = CLIPS[id], b = await load(f); if (my !== tok) return false;
       onPart && onPart(n);
       await new Promise(r => { const s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.onended = r; cur = s; s.start(0, a, z - a); });
-      await wait(90); if (my !== tok) return false;
+      await wait(isLine(id) || isLine(ids[n + 1]) ? 280 : 90); if (my !== tok) return false; // a breath between sentences, a short gap between the parts of a word
     }
   } catch { if (my === tok) toast('הקול לא נטען. כדאי לבדוק את החיבור לאינטרנט וללחוץ שוב על הרמקול.'); }
   return my === tok;
@@ -155,7 +156,7 @@ function task(first) {
   $('#hm').onclick = home; $('#pv').onclick = () => { R.i--; task(); }; $('#nx').onclick = next;
   const st = {err: 0, heard: new Set(), done: false}; R.st = st;
   const target = t.k === 'first' ? LIKE[t.id] : t.id;
-  const ask = {meet: ['tapletter'], letter: ['tapletter'], signs: ['tapletter'], sound: ['findsound', target], first: ['firstsound', target], hear: ['findword', target], train: [w().tap], read: [S[t.id] ? 'readsent' : 'readpick']}[t.k];
+  const ask = {meet: ['tapletter'], letter: ['tapletter'], signs: ['tapletter'], sound: [target, 'r_sound'], first: [target, 'r_first'], hear: [target, 'r_word'], train: [w().tap], read: [S[t.id] ? 'readsent' : 'readpick']}[t.k];
   const lead = first && R.k === 0 ? ['i' + (R.l + 1)] : [];
   const again = () => { arm(); say(ask); };
   let n = 0; const arm = () => { clearTimeout(idle); if (n++ < 3) idle = setTimeout(() => { if (view === 'ride' && !st.done && !dlg) again(); }, 14000); };
@@ -164,9 +165,9 @@ function task(first) {
   const win = async talk => { st.done = true; clearTimeout(idle); const at = R, i = R.i; R.ok.add(i); $$('.prog svg')[i].outerHTML = w().dot(i, true, 'grow'); $('#nx').disabled = false; $('#nx').classList.add('pulse');
     if (await say([...talk, praise()])) { await wait(450); if (R === at && R.i === i && view === 'ride' && !dlg) next(); } };
   $$('[data-g]').forEach(b => b.onclick = () => $('#g').click());
-  if ($('#g')) $('#g').onclick = () => { $$('[data-g]').forEach(b => b.classList.add('open')); $('#g').classList.remove('pulse'); jump($('#g')); if (t.k === 'signs') return win(['a', 'same']); if (lw) { $('#mp').innerHTML = pic(W[lw][1]); $('#mp').classList.add('grow'); }
-    const nm = LT || lw ? [nameOf(bases(gl)[0])] : []; if (LT) $('#word').textContent = spell(lw);
-    if (!st.done) win([...nm, ...(fin ? ['g_final'] : []), ...(LT ? (LT[2] && !fin ? [LT[2]] : []) : [t.id]), ...(lw ? ['like', lw] : [t.id])]); else say([...nm, ...(LT ? [] : [t.id])]); };
+  if ($('#g')) $('#g').onclick = () => { $$('[data-g]').forEach(b => b.classList.add('open')); $('#g').classList.remove('pulse'); jump($('#g')); if (t.k === 'signs') return win(['same']); if (lw) { $('#mp').innerHTML = pic(W[lw][1]); $('#mp').classList.add('grow'); }
+    const sen = [LT ? (fin ? 'E_' : 'L_') + t.id : lw ? 'L_' + nameOf(bases(gl)[0]) : t.id]; if (LT) $('#word').textContent = spell(lw);
+    if (!st.done) win(LT || lw ? sen : [t.id, t.id]); else say(sen); };
   const full = () => { $('#word').textContent = S[t.id] ? S[t.id][0] : written(t.id); $('#word').classList.add('grow'); };
   $$('[data-p]').forEach(b => b.onclick = async () => { const i = +b.dataset.p, p = parts(t.id)[i]; jump(b); arm();
     if (t.k !== 'train' || st.done) { say([clipOf(t.id, p)]); return; }

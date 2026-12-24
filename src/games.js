@@ -45,14 +45,14 @@ function letterPage(n) {
   <div class="show" id="sh"></div>
   <div class="bar"><button class="ic" id="pv" aria-label="הקודם" ${i ? '' : 'disabled'}>${I.right}</button><span class="sp"></span><button class="ic" id="nx" aria-label="הבא" ${i < letterIds.length - 1 ? '' : 'disabled'}>${I.left}</button></div></div>`, lettersHome);
   $('#gr').onclick = () => lettersHome(true); $('#pv').onclick = () => letterPage(letterIds[i - 1]); $('#nx').onclick = () => letterPage(letterIds[i + 1]);
-  const intro = () => say(done ? tell() : [n, 'g_paint']), tell = () => [n, ...(a[2] ? [a[2]] : []), 'like', a[3]];
+  const intro = () => say(done ? tell() : [n, 'g_paint']), tell = () => ['L_' + n];
   let done = false; $('#spk').onclick = intro;
   const card = (id, fin) => `<div class="ex grow"><span class="pic">${pictureOf(id)}</span><span class="w">${marked(spell(id), fin)}</span></div>`;
   const finish = async () => {
     if (done) return; done = true; const isNew = !D.ab.includes(n); if (isNew) { D.ab.push(n); save(); }
     $('#sh').innerHTML = card(a[3]); const at = $('#cv');
     let ok = await say(tell());
-    if (ok && a[5] && $('#cv') === at) { $('#sh').insertAdjacentHTML('beforeend', `<div class="ex fin2 grow"><b>${a[5]}</b><span class="pic">${pictureOf(a[6])}</span><span class="w">${marked(spell(a[6]), true)}</span></div>`); ok = await say(['g_final', a[4], 'like', a[6]]); }
+    if (ok && a[5] && $('#cv') === at) { $('#sh').insertAdjacentHTML('beforeend', `<div class="ex fin2 grow"><b>${a[5]}</b><span class="pic">${pictureOf(a[6])}</span><span class="w">${marked(spell(a[6]), true)}</span></div>`); ok = await say(['E_' + a[4]]); }
     if (!ok || $('#cv') !== at) return;
     if (isNew && D.ab.length === letterIds.length) { friend(lettersHome); return; }
     say([praise()]); $('#nx') && $('#nx').classList.add('pulse');
@@ -83,24 +83,26 @@ const signPic = id => { const d = (x, y) => `<circle cx="${x}" cy="${y}" r="4.50
   return `<svg viewBox="0 0 64 74" aria-hidden="true">${vav ? sq(32) + `<path d="M10 14h11v36h-7V21h-4z"/>${id === 'n_holam' ? d(14, 6) : d(4, 33)}` : sq(18) + s}</svg>`; };
 const signed = (L, id) => { const [m] = NIK[id]; return L + m; };
 function nikud() {
-  hush(); let L = 'מ', cur = null, dot = 0, done = false;
+  hush(); let L = 'מ', cur = null, dot = 0, owed = false;
   show('nikud', `<div class="np"><div class="top"><button class="ic red" id="spk" aria-label="לשמוע שוב">${I.spk}</button><button class="ic" id="gr" aria-label="לכל האותיות">${I2.grid}</button></div>
   <div class="nbig"><button class="glyph" id="big">מ</button><div class="ex" id="nx2"></div></div>
   <div class="lets">${Object.keys(NL).map(x => `<button data-l="${x}">${x}</button>`).join('')}</div>
   <div class="signs">${Object.keys(NIK).map(id => `<button data-s="${id}" class="${D.nk.includes(id) ? 'got' : ''}">${signPic(id)}</button>`).join('')}${Object.entries(DOT).map(([k, v]) => `<button data-d="${k}" class="dt">${v[0][0].replace(/[\u05B6\u05B7]/g, '')}</button>`).join('')}</div></div>`, lettersHome);
   const big = $('#big'), ex = $('#nx2'), draw = t => { big.textContent = t; big.classList.remove('say'); void big.offsetWidth; big.classList.add('say'); }, mark = () => { $$('.lets button').forEach(b => b.classList.toggle('on', !DOT[cur] && b.dataset.l === L)); };
-  const speak = () => { ex.innerHTML = '';
+  const two = `<span class="duo"><span class="pic">${pic('ant')}</span><span class="w">${marked(TXT.nemala)}</span></span><span class="duo"><span class="pic">${pic('KING')}</span><span class="w">${marked(TXT.melekh, true)}</span></span>`;
+  // the whole sentence about the sign when it is dragged, only the sound when the letter is tapped again
+  const speak = short => { ex.innerHTML = cur === 'n_shva' ? two : '';
     if (!cur) return say(['g_nikud']);
     if (DOT[cur]) return say([DOT[cur][dot][1]]);
-    if (cur === 'n_shva') { ex.innerHTML = `<span class="pic">${pic('soft-ice-cream')}</span><span class="w">${marked(TXT.glida)}</span>`; return say(['n_shva', 'g_shva', 'like', 's1_2']); }
-    return say([cur, NL[L][NIK[cur][1]]]); };
-  const put = async id => { if (id && NIK[id]) { cur = id; if (NIK[id][2]) L = 'א'; else if (id === 'n_shva' && L === 'א') L = 'מ'; draw(signed(L, id)); mark(); const b = $(`[data-s="${id}"]`); b.classList.add('got');
-    const isNew = !D.nk.includes(id); if (isNew) { D.nk.push(id); save(); } const ok = await speak(); if (ok && view === 'nikud' && isNew && !done && D.nk.length === Object.keys(NIK).length) { done = true; friend(lettersHome); } } };
+    if (cur === 'n_shva') return say(['N_n_shva']);
+    return say([...(short === true ? [] : ['N_' + cur]), NL[L][NIK[cur][1]]]); };
+  const put = async (id, short) => { if (id && NIK[id]) { cur = id; if (NIK[id][2]) L = 'א'; else if (id === 'n_shva' && L === 'א') L = 'מ'; draw(signed(L, id)); mark(); const b = $(`[data-s="${id}"]`); b.classList.add('got');
+    const isNew = !D.nk.includes(id); if (isNew) { D.nk.push(id); save(); owed = D.nk.length === Object.keys(NIK).length; } const ok = await speak(short); if (ok && view === 'nikud' && owed) { owed = false; friend(lettersHome); } } };
   $$('[data-s]').forEach(b => { draggable(b, {pick() {}, targets: () => [big], drop: () => put(b.dataset.s)}); b.addEventListener('click', () => { if (sel) { choose(null); put(b.dataset.s); } }); });
-  $$('[data-l]').forEach(b => b.onclick = () => { L = b.dataset.l; if (cur && NIK[cur] && !NIK[cur][2] && !(cur === 'n_shva' && L === 'א')) put(cur); else { cur = null; draw(L); say([nameOf(L)]); } mark(); });
+  $$('[data-l]').forEach(b => b.onclick = () => { L = b.dataset.l; if (cur && NIK[cur] && !NIK[cur][2] && !(cur === 'n_shva' && L === 'א')) put(cur, true); else { cur = null; draw(L); say([nameOf(L)]); } mark(); });
   $$('[data-d]').forEach(b => b.onclick = () => { cur = b.dataset.d; dot = 0; draw(DOT[cur][0][0]); mark(); ex.innerHTML = ''; say([DOT[cur][0][1], 'g_dot']); });
-  big.onclick = () => { if (DOT[cur]) { dot = 1 - dot; draw(DOT[cur][dot][0]); } speak(); };
-  $('#gr').onclick = () => lettersHome(true); $('#spk').onclick = speak; mark(); speak();
+  big.onclick = () => { if (DOT[cur]) { dot = 1 - dot; draw(DOT[cur][dot][0]); } speak(true); };
+  $('#gr').onclick = () => lettersHome(true); $('#spk').onclick = () => speak(); mark(); speak();
 }
 /* ---------- the games menu, with the friends who joined ---------- */
 const GAMES = {sort: ['נוסעים', 'עציצים'], build: ['מסילה', 'שביל'], quest: ['פחם', 'השקיה'], pairs: ['זוגות', 'זוגות']};
@@ -166,10 +168,10 @@ function sortGame(set, {end, inRide}) {
   $$('[data-b]').forEach(b => place(b, () => say([nameOf(b.dataset.b)])));
   $$('[data-i]').forEach(b => { const [id, c] = set.items[+b.dataset.i];
     draggable(b, {targets: () => $$('[data-b]'), pick: () => { say([id]); F.nudge(); }, drop: async t => { if (b.disabled) return; F.nudge();
-      if (t.dataset.b !== c) { bounce(b); err[id] = (err[id] || 0) + 1; const good = $(`[data-b="${c}"]`); if (err[id] > 1) good.classList.add('hint'); say(err[id] > 1 ? [id, nameOf(c)] : ['almost', id]); return; }
+      if (t.dataset.b !== c) { bounce(b); err[id] = (err[id] || 0) + 1; const good = $(`[data-b="${c}"]`); if (err[id] > 1) good.classList.add('hint'); say(err[id] > 1 ? [id, set.last ? 'g_last' : 'g_first'] : ['almost']); return; }
       b.disabled = true; b.classList.add('gone'); t.classList.remove('hint'); t.querySelector('.in').insertAdjacentHTML('beforeend', `<span class="grow">${pic(W[id][1])}</span>`); left--;
       if (!T && $$(`[data-i]`).every((x, i) => set.items[i][1] !== c || x.disabled)) t.classList.add('open');
-      const ok = await say([nameOf(c), id]); if (left || !F.live() || F.over) return; F.over = true; F.stop(); if (T) $('.land').classList.add('leave'); await say([T ? 't_go' : 'd_go']); await wait(ok ? 300 : 0); if (F.live()) end(); }}); });
+      const ok = await say([nameOf(c)]); if (left || !F.live() || F.over) return; F.over = true; F.stop(); if (T) $('.land').classList.add('leave'); await say([T ? 't_go' : 'd_go']); await wait(ok ? 300 : 0); if (F.live()) end(); }}); });
   say(ask());
 }
 // make the text smaller until it fits its box
@@ -191,24 +193,24 @@ function buildGame(id, {end, inRide, extra = 1, step}) {
       t.classList.add('full', 'grow'); t.classList.remove('hint'); t.textContent = p[0]; t.style.fontSize = fit(p[0]) + 'px'; snug(t); b.disabled = true; b.classList.add('gone'); $$('[data-q]').forEach(x => x.classList.remove('hint')); errs = 0; got++;
       if (got < P.length) { say(sound()); return; }
       F.stop(); await say(sound()); if (!F.live()) return; $('.land').classList.add('cross'); await say([id]); if (F.live()) await say([T ? 't_bridge' : 'd_bridge']); await wait(500); if (F.live()) end(); }}); });
-  say(ask());
+  say(step && step[0] ? [id] : ask());
 }
 /* ---------- game 3: bring the right letter five times ---------- */
 function questGame(lv, end) {
   const T = !gi(), known = shuffle(letterIds), pick5 = known.slice(0, 5); if (lv > 1) { const f = some(letterIds.filter(n => AB[n][5]), 1)[0]; if (!pick5.includes(f)) pick5[4] = f; }
   let n = 0;
   const round = () => { const base = pick5[n], fin = lv > 1 && n === 4 && AB[base][5], name = fin ? AB[base][4] : base, c = chOf(name), byWord = !fin && lv > 0 && n % 2 === 1, word = AB[base][3];
-    const ask = () => byWord ? [T ? 't_coal' : 'd_water', 'g_starts', word] : [T ? 't_coal' : 'd_water', 'g_the', name], short = () => byWord ? ['g_starts', word] : ['g_the', name];
+    const short = () => byWord ? [word, 'g_first'] : ['Q_' + name], ask = () => n ? short() : [T ? 't_coal' : 'd_water', ...short()];
     const cand = shuffle([...letterIds.map(x => AB[x][0]), ...(fin ? ['ך', 'ם', 'ן', 'ף', 'ץ'] : [])]).filter(x => x !== c && !near(x, c, SOUND) && !(fin && x === AB[base][0])), alike = cand.filter(x => near(x, c, LOOK)), other = cand.filter(x => !near(x, c, LOOK));
     const o = shuffle([c, ...(lv > 1 ? alike.slice(0, 2) : []), ...other].slice(0, 6));
     const F = frame({name: 'quest', step: [n, 5], ask, stage: `<div class="lumps">${o.map((x, i) => `<button data-c="${x}" style="translate:0 ${[0, 14, -6, 10, -8, 6][i]}px" aria-label="${x}"><b>${x}</b></button>`).join('')}</div>`,
       land: T ? `<div class="loco">${loco}</div><button class="car c0" data-t aria-label="הקרון של הפחם"><span class="coal">${'<u></u>'.repeat(n)}</span><i></i><b></b></button>` : `<button class="plant" data-t aria-label="הפרח" style="--g:${.34 + n * .14}">${n > 3 ? flower(FC[0]) : `<svg viewBox="0 0 50 100" aria-hidden="true"><path d="M25 40V100" stroke="#1f6b3a" stroke-width="6"/><path d="M25 78c14 0 18-9 18-15-12 0-18 6-18 15z" fill="#2b8340"/><path d="M25 88c-14 0-18-9-18-15 12 0 18 6 18 15z" fill="#2b8340"/><ellipse cx="25" cy="34" rx="10" ry="15" fill="#2b8340"/></svg>`}</button>`});
     let err = 0; const tg = $('[data-t]'); place(tg, () => say(short()));
     $$('[data-c]').forEach(b => draggable(b, {targets: () => [tg], pick: () => F.nudge(), drop: async () => { if (F.over) return; F.nudge();
-      if (b.dataset.c !== c) { bounce(b); err++; if (err > 1) $(`[data-c="${c}"]`).classList.add('hint'); say([nameOf(b.dataset.c), ...(err > 1 ? short() : ['almost', ...short()])]); return; }
+      if (b.dataset.c !== c) { bounce(b); err++; if (err > 1) $(`[data-c="${c}"]`).classList.add('hint'); say(err > 1 ? short() : ['almost', ...short()]); return; }
       F.over = true; F.stop(); b.classList.add('gone'); if (T) $('.coal').insertAdjacentHTML('beforeend', '<u class="grow"></u>'); else tg.style.setProperty('--g', n > 3 ? 1.05 : .34 + (n + 1) * .14); F.dot(n); n++;
-      await say([name, ...(byWord ? ['like', word] : n < 5 ? [praise()] : [])]); if (!F.live()) return; if (n < 5) return round(); if (T) $('.land').classList.add('leave'); await say([T ? 't_arr' : 'd_arr']); if (F.live()) end(); }}));
-    say(n ? short() : ask()); };
+      await say(byWord ? ['L_' + base] : n < 5 ? [praise()] : []); if (!F.live()) return; if (n < 5) return round(); if (T) $('.land').classList.add('leave'); await say([T ? 't_arr' : 'd_arr']); if (F.live()) end(); }}));
+    say(ask()); };
   round();
 }
 /* ---------- game 4: find the pairs ---------- */
@@ -220,8 +222,8 @@ function pairsGame(lv, end) {
   let up = [], busy = false, left = n; const voice = ([x, s]) => !s ? x : fin ? AB[x][4] : AB[x][3];
   $$('[data-m]').forEach(b => b.onclick = async () => { const c = cards[+b.dataset.m]; if (busy || b.classList.contains('up')) return; F.nudge(); b.classList.add('up'); up.push([b, c]); if (up.length === 1) { say([voice(c)]); return; }
     busy = true; const [p, q] = up; up = []; await say([voice(c)]); if (!F.live()) return;
-    if (p[1][0] === q[1][0]) { p[0].classList.add('pair', 'yes'); q[0].classList.add('pair', 'yes'); left--; busy = false; if (fin || left) { if (!left) { busy = true; F.stop(); await say(['g_pairs']); if (F.live()) end(); return; } say(fin ? [praise()] : [p[1][0], 'like', AB[p[1][0]][3]]); return; }
-      busy = true; F.stop(); await say([p[1][0], 'like', AB[p[1][0]][3], 'g_pairs']); if (F.live()) end(); return; }
+    if (p[1][0] === q[1][0]) { p[0].classList.add('pair', 'yes'); q[0].classList.add('pair', 'yes'); left--; busy = false; if (fin || left) { if (!left) { busy = true; F.stop(); await say(['g_pairs']); if (F.live()) end(); return; } say(fin ? [praise()] : ['L_' + p[1][0]]); return; }
+      busy = true; F.stop(); await say(['L_' + p[1][0], 'g_pairs']); if (F.live()) end(); return; }
     await wait(650); if (!F.live()) return; p[0].classList.remove('up'); q[0].classList.remove('up'); busy = false; });
   say(ask());
 }

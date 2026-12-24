@@ -102,7 +102,7 @@ svg{display:block}
 .lp .bar{padding:4px 12px calc(12px + env(safe-area-inset-bottom))}
 /* vowel signs */
 .np{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-.nbig{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:16px}.nbig .glyph{font-size:112px;min-width:176px}.nbig .ex:empty{display:none}
+.nbig{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:16px}.nbig .glyph{font-size:112px;min-width:176px}.nbig .ex:empty{display:none}.duo{display:flex;flex-direction:column;align-items:center}.nbig .duo .pic{width:66px;height:66px}.nbig .duo .w{font-size:28px}
 .lets{display:flex;gap:7px;padding:8px 12px}.lets button{flex:1;height:54px;border-radius:16px;background:#fff;font:600 32px/1.3 Fredoka,Arial}.lets .on{background:var(--ink);color:#fff}
 .signs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:2px 12px}.signs button{height:74px;border-radius:18px;background:#fff;display:grid;place-items:center;touch-action:none;position:relative}
 .signs svg{height:66px;fill:var(--red);pointer-events:none}.signs .got{box-shadow:inset 0 0 0 4px #57a86b}.signs .dt{font:600 40px/1.3 Fredoka,Arial;color:var(--blued)}

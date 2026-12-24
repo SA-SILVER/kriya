@@ -40,7 +40,7 @@ const LEVELS = [
   {name:'משפטים', glyph:'דָּן אָכַל', about:'משפטים קצרים של שתיים או שלוש מילים', rides:[{sent:['s1','s2','s3']},{sent:['s4','s5','s6']},{sent:['s7','s8','s9']},{sent:['s10','s11','s12']}]},
 ];
 // spelling of words that are only heard, not built from parts
-const TXT = {mayim:'מַיִם',bayit:'בַּיִת',layla:'לַיְלָה',tapuakh:'תַּפּוּחַ',karnaf:'קַרְנָף',vered:'וֶרֶד',zebra:'זֶבְּרָה',tavas:'טַוָּס',melekh:'מֶלֶךְ',glida:'גְּלִידָה'};
+const TXT = {mayim:'מַיִם',bayit:'בַּיִת',layla:'לַיְלָה',tapuakh:'תַּפּוּחַ',karnaf:'קַרְנָף',vered:'וֶרֶד',zebra:'זֶבְּרָה',tavas:'טַוָּס',melekh:'מֶלֶךְ',nemala:'נְמָלָה'};
 // the alphabet: name clip -> letter, syllable that opens the example word (text, clip), example word, and the final form with its own example
 const AB = {l_alef:['א','אַ','a','arnav'],l_bet:['ב','בַּ','ba','bayit'],l_gimel:['ג','גָּ','ga','gamal'],l_dalet:['ד','דָּ','da','dag'],l_he:['ה','הַ','ha2','har'],l_vav:['ו','וֶ','','vered'],
   l_zayin:['ז','זֶ','','zebra'],l_het:['ח','חָ','kha','khatul'],l_tet:['ט','טַ','ta','tavas'],l_yod:['י','יָ','ya','yad'],l_kaf:['כ','כַּ','ka','kadur','f_kaf','ך','melekh'],l_lamed:['ל','לַ','la','layla'],
@@ -54,5 +54,5 @@ const DOT = {ב:[['בַּ','ba'],['בַ','va']],כ:[['כַּ','ka'],['כַ','kha
 // letters that look alike, and letters that sound alike
 const LOOK = ['בכפ','דר','החת','וזין','טמסם','עצץ','גנ','כף','ךףץן'], SOUND = ['אעה','טת','קכ','חכך','סש','בו'];
 const FRIENDS = {train:['bear','koala','lion','penguin','panda','giraffe','fox','monkey','tiger','frog','owl','teddy-bear'],garden:['butterfly','lady-beetle','honeybee','bird','hedgehog','baby-chick','frog','duck','mouse','dove','chipmunk','worm']};
-const EXTRA = ['snail','soft-ice-cream','rock','mushroom','house','world-map'];
+const EXTRA = ['snail','ant','rock','mushroom','house','world-map'];
 if (typeof module !== 'undefined') module.exports = {SYL, LIKE, W, S, LEVELS, FRIENDS, EXTRA};

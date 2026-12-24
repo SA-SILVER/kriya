@@ -1,7 +1,7 @@
 // Keeps a full copy of the app on the device, so it works without internet.
 // A new version is downloaded in the background and takes over only when the parent taps "update".
 const VERSION = 'hagina-2.0';
-const FILES = ['./', './index.html', './manifest.json', './changelog.json', './icon-192.png', './icon-512.png', './audio/guide.mp3', './audio/praise.mp3', './audio/syl1.mp3', './audio/syl2.mp3', './audio/syl3.mp3', './audio/vow.mp3', './audio/words1.mp3', './audio/words2.mp3', './audio/words3.mp3', './audio/intro.mp3', './audio/worlds.mp3', './audio/sent1.mp3', './audio/sent2.mp3', './audio/names.mp3', './audio/signs.mp3'];
+const FILES = ['./', './index.html', './manifest.json', './changelog.json', './icon-192.png', './icon-512.png', './audio/guide.mp3', './audio/praise.mp3', './audio/syl1.mp3', './audio/syl2.mp3', './audio/syl3.mp3', './audio/vow.mp3', './audio/words1.mp3', './audio/words2.mp3', './audio/words3.mp3', './audio/intro.mp3', './audio/worlds.mp3', './audio/sent1.mp3', './audio/sent2.mp3', './audio/names.mp3', './audio/signs.mp3', './audio/guide2.mp3', './audio/worlds2.mp3', './audio/letters2.mp3', './audio/signs2.mp3', './audio/quest.mp3', './audio/words4.mp3'];
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'}))))));
 self.addEventListener('message', e => { if (e.data === 'skip-waiting') self.skipWaiting(); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
