@@ -8,7 +8,7 @@ const whole = (v, max) => Math.max(0, Math.min(max, Math.trunc(Number(v) || 0)))
 const clean = d => ({done: LEVELS.map((l, i) => Math.max(0, Math.min(4, Math.trunc(Number(d && Array.isArray(d.done) && d.done[i]) || 0)))), th: d && d.th === 'garden' ? 'garden' : 'train',
   ab: only(d && d.ab, Object.keys(AB)), nk: only(d && d.nk, Object.keys(NIK)), fr: [0, 1].map(i => whole(d && Array.isArray(d.fr) && d.fr[i], 12)), g: Object.fromEntries(['sort', 'build', 'quest', 'pairs'].map(k => [k, whole(d && d.g && d.g[k], 99)]))});
 let D; try { D = clean(JSON.parse(localStorage.getItem(KEY))); } catch { D = clean(); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { toast('ההתקדמות לא נשמרה: אין מקום פנוי בטלפון, או שהדפדפן חוסם שמירה.'); } };
+const save = () => { if (window.Vault) Vault.changed(); try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { toast('ההתקדמות לא נשמרה: אין מקום פנוי בטלפון, או שהדפדפן חוסם שמירה.'); } };
 /* ---------- a personal voice file (greeting and praise by name): loaded by the parent, kept only on this device ---------- */
 const VKEY = 'hagina-voice', span = c => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && c[0] >= 0 && c[1] > c[0] && c[1] < 60;
 const voiceOf = j => j && j.app === VKEY && span(j.hello) && Array.isArray(j.praise) && j.praise.length > 0 && j.praise.length < 9 && j.praise.every(span) && typeof j.audio === 'string' && j.audio.length < 1.4e6 && /^[A-Za-z0-9+/]+=*$/.test(j.audio) ? {app: VKEY, v: 1, hello: j.hello, praise: j.praise, audio: j.audio} : null;
@@ -213,10 +213,10 @@ function parents() {
   <div class="lv"><div><b>סימני ניקוד</b><span>גוררים סימן אל האות ושומעים איך הצליל משתנה</span></div><em>${D.nk.length} מתוך ${Object.keys(NIK).length}</em></div>
   <div class="lv"><div><b>משחקים</b><span>מיון לפי אות, בניית מילה, חיפוש אות וזוגות. המשחקים נעשים קשים יותר בהדרגה</span></div><em>${Object.values(D.g).reduce((a, b) => a + b, 0)} הושלמו</em></div>
   <h2>על מה זה מבוסס</h2><p>על מסמכי משרד החינוך לגיל 5–6 (רכישת הקריאה והכתיבה): שם האות, צלילה וצורתה נלמדים יחד, מפרקים ומחברים מילים, ומזהים צליל פותח וצליל סוגר, הכול דרך משחק.</p><p>אותיות סופיות וכל סימני הניקוד הם יעד של כיתה א. כאן הם לגילוי ולסקרנות, ואין צורך לתרגל אותם. האפליקציה לא נבדקה בידי איש מקצוע, והיא תרגול ולא תחליף להוראה.</p>
-  <h2>גיבוי</h2><p>ההתקדמות נשמרת רק במכשיר הזה.</p><button class="btn" id="bu">שמירת גיבוי לקובץ</button><button class="btn" id="rs">שחזור מגיבוי</button><input type="file" id="rf" accept=".json,application/json" hidden><button class="btn warn" id="rz">התחלה מחדש</button>
+  <h2>גיבוי</h2><p>ההתקדמות נשמרת במכשיר הזה, ומגובה לבד פעמיים: עותק נעול בגיטהאב וקובץ בהורדות.</p>${window.Vault ? `<p>${esc(Vault.state().gh)}<br>${esc(Vault.state().file)}</p>${Vault.connected() ? '<button class="btn" id="av">שחזור מהגיבוי האוטומטי</button>' : '<a class="btn" href="../attendance/">לחיבור, באפליקציית הנוכחות</a>'}` : ''}<button class="btn" id="bu">שמירת גיבוי לקובץ</button><button class="btn" id="rs">שחזור מגיבוי</button><input type="file" id="rf" accept=".json,application/json" hidden><button class="btn warn" id="rz">התחלה מחדש</button>
   <h2>קול אישי</h2><p>${V ? 'קובץ קול אישי טעון: הברכה בפתיחה וחלק מהמחמאות נאמרות בשם.' : 'אפשר לטעון קובץ קול שבו הברכה וחלק מהמחמאות נאמרות בשם.'} הקובץ נשמר רק במכשיר הזה, ולא נכלל בקובץ הגיבוי.</p><button class="btn" id="vl">טעינת קובץ קול</button><input type="file" id="vf" accept=".json,application/json" hidden>${vSaved ? '<button class="btn warn" id="vx">הסרת הקול האישי</button>' : ''}
   <h2>גרסה</h2><p>גרסה ${VERSION}, ${DATE}. <span id="um">${esc(upMsg)}</span></p><button class="btn" id="ck">בדיקת עדכון</button><button class="btn" id="hi">היסטוריית גרסאות</button>
-  <h2>פרטיות</h2><p>אין הרשמה, אין פרסומות ואין איסוף נתונים. שום דבר לא נשלח מהמכשיר.</p>
+  <h2>פרטיות</h2><p>אין הרשמה, אין פרסומות ואין איסוף נתונים. מהמכשיר יוצא רק גיבוי נעול, למאגר הפרטי של ההורה.</p>
   <h2>תודות</h2><p>הקריינות הופקה ב־ElevenLabs (elevenlabs.io). התמונות: Fluent Emoji של Microsoft, ברישיון MIT. הגופנים: Fredoka ו־Noto Sans Hebrew, ברישיון OFL.</p></div>`);
   $('#bk').onclick = home; $('#ck').onclick = () => checkUpdate(true); $('#hi').onclick = versions; upCard();
   $('#rz').onclick = () => openDlg('<h2>להתחיל מחדש?</h2><p>כל הקרונות, הפרחים, האותיות והחברים שנאספו יימחקו.</p><button class="btn warn" data-a="y">מחיקת ההתקדמות</button><button class="btn" data-a="n">להשאיר</button>', {y() { const old = D; D = clean({th: D.th}); save(); parents(); toast('ההתקדמות נמחקה.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }});
@@ -226,8 +226,14 @@ function parents() {
     try { if (f.size > 1.5e6) throw 0; v = voiceOf(JSON.parse(await f.text())); if (!v) throw 0; await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes(v)); } catch { return toast('זה לא קובץ קול של האפליקציה. שום דבר לא השתנה.'); }
     try { setVoice(v); } catch { return toast('הקול לא נשמר: אין מקום פנוי בטלפון, או שהדפדפן חוסם שמירה.'); } parents(); toast('הקול האישי נטען.'); say(['me_hello']); };
   if ($('#vx')) $('#vx').onclick = () => openDlg('<h2>להסיר את הקול האישי?</h2><p>הברכה והמחמאות יישמעו בלי שם. אפשר לטעון את הקובץ שוב.</p><button class="btn warn" data-a="y">הסרה</button><button class="btn" data-a="n">להשאיר</button>', {y() { const old = V; setVoice(null); parents(); toast('הקול האישי הוסר.', () => { try { setVoice(old); } catch {} if (view === 'par') parents(); }, 9000); }});
+  if ($('#av')) $('#av').onclick = async () => { let l; toast('מחפש גיבויים…');
+    try { l = await Vault.list(); } catch { return toast('לא הצלחתי לקרוא את הגיבויים. כדאי לבדוק את החיבור לאינטרנט.'); }
+    if (!l.length) return toast('עוד אין גיבוי אוטומטי בגיטהאב.');
+    openDlg(`<h2>שחזור מהגיבוי האוטומטי</h2>${l.map((x, i) => `<button class="btn" data-a="v${i}">${esc(x.label)}</button>`).join('')}<button class="btn" data-a="n">ביטול</button>`,
+      Object.fromEntries(l.map((x, i) => ['v' + i, async () => { let j; try { j = await Vault.unlock(x.file); } catch { return toast('הגיבוי הזה ננעל בסיסמה אחרת.'); } offer(j); }]))); };
   $('#rf').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { if (f.size > 1e5) throw 0; j = JSON.parse(await f.text()); if (j.app !== 'hagina' || !Array.isArray(j.done)) throw 0; } catch { return toast('זה לא קובץ גיבוי של האפליקציה. שום דבר לא השתנה.'); }
-    const nw = clean(j), sum = d => d.done.reduce((a, b) => a + b, 0), when = new Date(j.saved);
+    offer(j); };
+  const offer = j => { const nw = clean(j), sum = d => d.done.reduce((a, b) => a + b, 0), when = new Date(j.saved);
     openDlg(`<h2>לשחזר את הגיבוי?</h2><p>${isNaN(when) ? '' : `הגיבוי מתאריך ${when.toLocaleDateString('he-IL')}. `}בגיבוי הושלמו ${sum(nw)} סיבובים ונצבעו ${nw.ab.length} אותיות, ובמכשיר ${sum(D)} סיבובים ו־${D.ab.length} אותיות.</p><button class="btn main" data-a="y">שחזור</button><button class="btn" data-a="n">ביטול</button>`, {y() { const old = D; D = nw; save(); parents(); toast('הגיבוי שוחזר.', () => { D = old; save(); if (view === 'par') parents(); }, 9000); }}); };
 }
 /* ---------- updates ---------- */
@@ -252,4 +258,6 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
 document.addEventListener('contextmenu', e => e.preventDefault());
+if (window.Vault && !window.TRIAL) Vault.init({app: 'kriya', name: 'מתחילים לקרוא', sig: () => JSON.stringify(D),
+  get: () => D.ab.length || D.nk.length || [...D.done, ...D.fr, ...Object.values(D.g)].some(Boolean) ? {app: 'hagina', v: 1, saved: new Date().toISOString(), ...D} : null});
 start(); checkUpdate();
